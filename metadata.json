@@ -1,0 +1,6 @@
+{
+  "name": "POLO DUNGEONS",
+  "description": "A 2D programming office-dungeon platformer featuring Efrain, Mayorga, and Cantu battling bugs and final boss Isaac.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
