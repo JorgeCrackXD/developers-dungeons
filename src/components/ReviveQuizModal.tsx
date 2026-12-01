@@ -11,7 +11,7 @@ const QUIZ_DURATION_SECONDS = 20;
 const OPTION_LABELS = ['A', 'B', 'C'] as const;
 
 export function ReviveQuizModal({ active, onResult }: ReviveQuizModalProps) {
-  const [question, setQuestion] = useState<QuizQuestion>(() => pickRandomQuestion());
+  const [question, setQuestion] = useState<QuizQuestion | null>(null);
   const [timeLeft, setTimeLeft] = useState(QUIZ_DURATION_SECONDS);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const lastIdRef = useRef<number | undefined>(undefined);
@@ -44,7 +44,7 @@ export function ReviveQuizModal({ active, onResult }: ReviveQuizModalProps) {
   }, [active, onResult]);
 
   const handleChoose = (idx: number) => {
-    if (!active || resolvedRef.current) return;
+    if (!active || !question || resolvedRef.current) return;
     resolvedRef.current = true;
     setSelectedIndex(idx);
     const isCorrect = idx === question.correctIndex;
@@ -54,7 +54,7 @@ export function ReviveQuizModal({ active, onResult }: ReviveQuizModalProps) {
   };
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || !question) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Digit1' || e.code === 'KeyA') handleChoose(0);
       if (e.code === 'Digit2' || e.code === 'KeyB') handleChoose(1);
@@ -64,7 +64,7 @@ export function ReviveQuizModal({ active, onResult }: ReviveQuizModalProps) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (!active) return null;
+  if (!active || !question) return null;
 
   const pct = Math.max(0, (timeLeft / QUIZ_DURATION_SECONDS) * 100);
   const urgent = timeLeft <= 6;
