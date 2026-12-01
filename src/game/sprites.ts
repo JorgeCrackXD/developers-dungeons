@@ -685,40 +685,312 @@ export function drawMiniBoss(ctx: CanvasRenderingContext2D, mb: MiniBossState): 
   ctx.save();
   const cx = mb.x + mb.w / 2;
   const cy = mb.y + mb.h / 2;
-  ctx.translate(cx, cy);
+  const action = mb.action ?? 'IDLE';
+  const isBeamCharge = action === 'BEAM_CHARGE';
+  const isBeamFire = action === 'BINARY_BEAM';
+  const isVolley = action === 'KEYCAP_VOLLEY';
+  const isJumpWindup = action === 'JUMP_SLAM_WINDUP';
+  const isJumpAir = action === 'JUMP_SLAM_AIR';
+  const isMoving = Math.abs(mb.vx) > 20 && mb.grounded;
+  const t = mb.animTime;
+  const dir = isBeamCharge || isBeamFire ? (mb.beamDir ?? mb.facing) : mb.facing;
 
-  // Hovering shield aura
-  const pulse = 0.22 + Math.sin(mb.animTime * 8) * 0.1;
-  ctx.fillStyle = `rgba(236, 72, 153, ${pulse})`;
+  ctx.translate(cx, mb.y + mb.h);
+
+  // Ground shadow
+  const airDist = Math.max(0, 560 - (mb.y + mb.h));
+  const shadowScale = Math.max(0.35, 1 - airDist / 260);
+  ctx.fillStyle = `rgba(0, 0, 0, ${0.38 * shadowScale})`;
   ctx.beginPath();
-  ctx.ellipse(0, 0, mb.w * 0.72, mb.h * 0.62, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 32 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Armored Warden Mech Body
-  ctx.fillStyle = mb.hitFlash > 0 ? '#FFFFFF' : '#311035';
-  ctx.strokeStyle = '#EC4899';
-  ctx.lineWidth = 3;
-  roundRect(ctx, -mb.w / 2, -mb.h / 2, mb.w, mb.h, 12);
+  // Pulsing cyber aura
+  const auraColor =
+    isBeamCharge || isBeamFire
+      ? 'rgba(34, 211, 238, 0.34)'
+      : isJumpWindup || isJumpAir
+        ? 'rgba(244, 63, 94, 0.28)'
+        : 'rgba(236, 72, 153, 0.2)';
+  ctx.fillStyle = auraColor;
+  ctx.beginPath();
+  ctx.ellipse(0, -mb.h * 0.5, 48, 46, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Squash & stretch for Jump Slam
+  const sx = isJumpWindup ? 1.18 : isJumpAir ? 0.88 : 1;
+  const sy = isJumpWindup ? 0.82 : isJumpAir ? 1.14 : 1;
+  ctx.scale(sx, sy);
+
+  const legCycle = isMoving ? Math.sin(t * 14) : 0;
+  const bounceY = isMoving ? Math.abs(Math.sin(t * 14)) * -3 : Math.sin(t * 4) * 1.5;
+
+  // Articulated Robotic Legs & Sneakers/Boots
+  const legLeftAngle = isJumpAir ? -0.45 : isJumpWindup ? 0.35 : legCycle * 0.45;
+  const legRightAngle = isJumpAir ? 0.45 : isJumpWindup ? -0.35 : -legCycle * 0.45;
+  for (const [lx, ang] of [
+    [-14, legLeftAngle],
+    [14, legRightAngle],
+  ] as const) {
+    ctx.save();
+    ctx.translate(lx, -24 + bounceY * 0.3);
+    ctx.rotate(ang);
+    ctx.fillStyle = mb.hitFlash > 0 ? '#FFFFFF' : '#334155';
+    ctx.strokeStyle = '#090D16';
+    ctx.lineWidth = 2;
+    roundRect(ctx, -4.5, 0, 9, 19, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Glowing cyan knee joint
+    ctx.fillStyle = '#22D3EE';
+    ctx.beginPath();
+    ctx.arc(0, 9, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Robotic foot
+    ctx.fillStyle = '#0F172A';
+    roundRect(ctx, -6 + dir * 2, 17, 15, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Body Anchor (shifted by bounceY)
+  ctx.translate(0, bounceY);
+
+  // Back Arm
+  const backArmX = -dir * 29;
+  const backArmY = -36;
+  ctx.save();
+  ctx.translate(backArmX, backArmY);
+  if (isBeamCharge) {
+    // Cupped Kamehameha charge pose behind hip!
+    ctx.rotate(dir * -0.95);
+  } else if (isBeamFire) {
+    // Both palms thrust forward firing binary beam!
+    ctx.rotate(dir * 1.45);
+  } else if (isVolley) {
+    ctx.rotate(dir * 0.65 + Math.sin(t * 24) * 0.35);
+  } else {
+    ctx.rotate(dir * 0.35 - legCycle * 0.35);
+  }
+  ctx.fillStyle = mb.hitFlash > 0 ? '#FFFFFF' : '#475569';
+  ctx.strokeStyle = '#090D16';
+  ctx.lineWidth = 2;
+  roundRect(ctx, -4, 0, 8, 22, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = isBeamCharge || isBeamFire ? '#22D3EE' : '#EC4899';
+  ctx.beginPath();
+  ctx.arc(0, 23, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Keyboard Base Deck (tilted open cyberpunk laptop chassis)
+  ctx.fillStyle = mb.hitFlash > 0 ? '#FFFFFF' : '#1E293B';
+  ctx.strokeStyle = isBeamCharge || isBeamFire ? '#22D3EE' : '#EC4899';
+  ctx.lineWidth = 2.4;
+  roundRect(ctx, -33, -34, 66, 15, 4);
   ctx.fill();
   ctx.stroke();
 
-  // Visor & Core
-  ctx.fillStyle = '#0F172A';
-  roundRect(ctx, -mb.w * 0.34, -mb.h * 0.28, mb.w * 0.68, 16, 4);
-  ctx.fill();
-  ctx.fillStyle = '#F472B6';
-  ctx.fillRect(mb.facing * 6 - 10, -mb.h * 0.28 + 5, 20, 6);
+  // Glowing RGB keyboard key rows + trackpad
+  ctx.fillStyle = '#090D16';
+  ctx.fillRect(-27, -31, 54, 7);
+  for (let kx = -25; kx <= 21; kx += 7) {
+    ctx.fillStyle = Math.sin(t * 8 + kx) > 0 ? '#38BDF8' : '#F472B6';
+    ctx.fillRect(kx, -30, 5, 2.5);
+    ctx.fillRect(kx, -26.5, 5, 2);
+  }
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(-8, -22, 16, 2);
 
-  // Chest Core Reactor
-  ctx.fillStyle = '#38BDF8';
+  // Hinged Screen Lid (Upper Body + Animated Face!)
+  const screenTop = -80;
+  const screenH = 47;
+  const screenW = 62;
+  ctx.fillStyle = mb.hitFlash > 0 ? '#FFFFFF' : '#0F172A';
+  ctx.strokeStyle = isBeamCharge || isBeamFire ? '#22D3EE' : '#EC4899';
+  ctx.lineWidth = 2.6;
+  roundRect(ctx, -screenW / 2, screenTop, screenW, screenH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner LCD Display Bezel
+  ctx.fillStyle = isBeamCharge || isBeamFire ? '#082F49' : '#180B24';
+  roundRect(ctx, -screenW / 2 + 5, screenTop + 5, screenW - 10, screenH - 10, 4);
+  ctx.fill();
+
+  // Subtle scrolling binary scanlines inside screen
+  ctx.font = '700 8px "JetBrains Mono", monospace';
+  ctx.fillStyle = isBeamCharge || isBeamFire ? 'rgba(34, 211, 238, 0.35)' : 'rgba(244, 114, 182, 0.28)';
+  ctx.textAlign = 'left';
+  ctx.fillText(Math.sin(t * 10) > 0 ? '010110' : '101001', -23, screenTop + 14);
+  ctx.fillText(Math.cos(t * 9) > 0 ? '110010' : '001101', -23, screenTop + 37);
+
+  // Expressive Living Laptop Eyes!
+  const blink = !isBeamCharge && !isBeamFire && !isJumpAir && Math.sin(t * 2.1) > 0.96;
+  const eyeOffsetX = dir * 3;
+  const eyeY = screenTop + 23;
+  for (const ex of [-11 + eyeOffsetX, 11 + eyeOffsetX]) {
+    if (blink) {
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(ex - 6, eyeY - 1, 12, 2.5);
+    } else {
+      ctx.save();
+      const eyeColor =
+        isBeamCharge || isBeamFire
+          ? '#67E8F9'
+          : isJumpWindup || isJumpAir
+            ? '#FB7185'
+            : '#F472B6';
+      ctx.shadowColor = eyeColor;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = eyeColor;
+      ctx.beginPath();
+      ctx.ellipse(ex, eyeY, 6.2, isBeamFire ? 7.5 : 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // White cyber pupil glint
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(ex + dir * 2, eyeY - 1, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Furrowed Angry Brows (or wide energy-charged arc)
+  if (!blink) {
+    ctx.strokeStyle = isBeamCharge || isBeamFire ? '#A5F3FC' : '#FBCFE8';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-18 + eyeOffsetX, eyeY - 9);
+    ctx.lineTo(-5 + eyeOffsetX, eyeY - 5.5);
+    ctx.moveTo(18 + eyeOffsetX, eyeY - 9);
+    ctx.lineTo(5 + eyeOffsetX, eyeY - 5.5);
+    ctx.stroke();
+  }
+
+  // Front Arm + Kamehameha Energy Orb
+  const frontArmX = dir * 29;
+  const frontArmY = -36;
+  ctx.save();
+  ctx.translate(frontArmX, frontArmY);
+  if (isBeamCharge) {
+    // Pulled back cupping the glowing binary orb!
+    ctx.rotate(dir * -1.15);
+  } else if (isBeamFire) {
+    ctx.rotate(dir * 1.55);
+  } else if (isVolley) {
+    ctx.rotate(dir * -0.8 - Math.sin(t * 24) * 0.45);
+  } else if (isJumpAir) {
+    ctx.rotate(dir * -2.2);
+  } else {
+    ctx.rotate(dir * -0.45 + legCycle * 0.35);
+  }
+  ctx.fillStyle = mb.hitFlash > 0 ? '#FFFFFF' : '#64748B';
+  ctx.strokeStyle = '#090D16';
+  ctx.lineWidth = 2;
+  roundRect(ctx, -4, 0, 8, 22, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = isBeamCharge || isBeamFire ? '#67E8F9' : '#F472B6';
   ctx.beginPath();
-  ctx.arc(0, 8, 10, 0, Math.PI * 2);
+  ctx.arc(0, 23, 5.5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 
+  // Pulsing Binary Kamehameha Charge Sphere held in cupped palms
+  if (isBeamCharge) {
+    const chargeR = 13 + Math.sin(t * 32) * 4;
+    const orbX = -dir * 26;
+    const orbY = -28;
+    ctx.save();
+    ctx.shadowColor = '#22D3EE';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, chargeR * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ECFEFF';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, chargeR * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '800 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#083344';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('01', orbX, orbY + 0.5);
+    ctx.restore();
+  }
+
+  // Nameplate
   ctx.font = '700 11px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#F9A8D4';
-  ctx.fillText('FIREWALL WARDEN', 0, -mb.h / 2 - 12);
+  ctx.fillStyle = isBeamCharge || isBeamFire ? '#67E8F9' : '#F9A8D4';
+  ctx.fillText(
+    isBeamCharge ? 'CHARGING 01 BEAM!' : isBeamFire ? 'BINARY KAMEHAMEHA!' : 'LIVING LAPTOP',
+    0,
+    -mb.h - 10
+  );
+  ctx.restore();
+}
+
+export function drawMiniBossBeam(
+  ctx: CanvasRenderingContext2D,
+  mb: MiniBossState,
+  time: number
+): void {
+  if (!mb.active || mb.defeated || mb.action !== 'BINARY_BEAM') return;
+  const dir: 1 | -1 = mb.beamDir ?? mb.facing;
+  const beamLen = 640;
+  const startX = dir === 1 ? mb.x + mb.w - 6 : mb.x + 6;
+  const centerY = mb.y + mb.h * 0.44;
+  const pulse = 1 + Math.sin(time * 42) * 0.14;
+
+  ctx.save();
+  ctx.translate(startX, centerY);
+  ctx.scale(dir, 1);
+
+  // Outer emerald-cyan glow stream
+  ctx.shadowColor = '#22D3EE';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = 'rgba(6, 182, 212, 0.34)';
+  roundRect(ctx, -8, -26 * pulse, beamLen + 16, 52 * pulse, 24);
+  ctx.fill();
+
+  // Mid cyan plasma body
+  ctx.fillStyle = 'rgba(34, 211, 238, 0.78)';
+  roundRect(ctx, -4, -15 * pulse, beamLen + 8, 30 * pulse, 14);
+  ctx.fill();
+
+  // Bright white-hot inner core
+  ctx.fillStyle = '#ECFEFF';
+  roundRect(ctx, 0, -6.5 * pulse, beamLen, 13 * pulse, 6);
+  ctx.fill();
+
+  // Muzzle flare rings at laptop palms
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.ellipse(4, 0, 14, 26 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Scrolling binary "01011001" code stream blasting along the Kamehameha beam
+  ctx.font = '800 13px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const scroll = (time * 540) % 44;
+  for (let bx = scroll; bx < beamLen - 14; bx += 44) {
+    const bit = Math.floor((bx - scroll) / 44) % 2 === 0 ? '010' : '101';
+    ctx.fillStyle = '#083344';
+    ctx.fillText(bit, bx, 0.5);
+    ctx.fillStyle = '#A7F3D0';
+    ctx.fillText(bit === '010' ? '1' : '0', bx + 20, Math.sin(bx * 0.05 + time * 18) * 16);
+  }
+
   ctx.restore();
 }
 
@@ -1060,6 +1332,91 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, time: num
       ctx.fillRect(-13, -22, 26, 4);
       ctx.fillStyle = '#EF4444';
       ctx.fillRect(-13, -22, 26 * Math.max(0, enemy.hp / enemy.maxHp), 4);
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  if (enemy.kind === 'glitch_printer') {
+    const facing: 1 | -1 = enemy.facing ?? (enemy.vx >= 0 ? 1 : -1);
+    const rattle = Math.abs(enemy.vx) > 5 ? Math.sin(time * 24 + enemy.phase) * 1.4 : 0;
+    const glitchJitter = Math.sin(time * 32 + enemy.phase) > 0.72 ? (Math.sin(time * 70) > 0 ? 2 : -2) : 0;
+    const isWarn = (enemy.telegraphTimer ?? 0) > 0;
+
+    ctx.translate(cx + glitchJitter, enemy.y + enemy.h);
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 24, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rolling caster wheels
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.arc(-16, -4, 4, 0, Math.PI * 2);
+    ctx.arc(16, -4, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(0, rattle - 6);
+
+    // Wobbling top paper feeder sheets
+    ctx.fillStyle = '#F8FAFC';
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 1.4;
+    ctx.save();
+    ctx.rotate(Math.sin(time * 10 + enemy.phase) * 0.08);
+    roundRect(ctx, -14, -52, 28, 14, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Main Glitch Printer Chassis
+    ctx.fillStyle = enemy.hitFlash > 0 ? '#FFFFFF' : '#334155';
+    ctx.strokeStyle = isWarn ? '#EF4444' : '#D946EF';
+    ctx.lineWidth = 2.2;
+    roundRect(ctx, -25, -42, 50, 38, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // RGB glitch horizontal streak bars
+    ctx.fillStyle = 'rgba(217, 70, 239, 0.55)';
+    ctx.fillRect(-23 + glitchJitter, -34, 46, 3);
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+    ctx.fillRect(-23 - glitchJitter, -18, 46, 2.5);
+
+    // Angry crimson scanner eye slit
+    ctx.fillStyle = '#020617';
+    roundRect(ctx, -18, -30, 36, 9, 3);
+    ctx.fill();
+    const scanX = Math.sin(time * 8 + enemy.phase) * 9 + facing * 4;
+    ctx.fillStyle = isWarn ? '#FEF08A' : '#EF4444';
+    ctx.shadowColor = '#EF4444';
+    ctx.shadowBlur = 8;
+    ctx.fillRect(scanX - 5, -28, 10, 5);
+    ctx.shadowBlur = 0;
+
+    // Front paper output slot + jammed sheet tongue
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(-16, -13, 32, 6);
+    ctx.fillStyle = isWarn ? '#FCA5A5' : '#F8FAFC';
+    ctx.fillRect(facing > 0 ? 4 : -18, -11, 14, 4);
+
+    // Warning "JAM!" indicator during telegraph
+    if (isWarn) {
+      ctx.font = '800 9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#F0ABFC';
+      ctx.fillText('JAM!', 0, -58);
+    }
+
+    // HP bar when damaged
+    if (enemy.hp < enemy.maxHp) {
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(-19, -62, 38, 4.5);
+      ctx.fillStyle = '#D946EF';
+      ctx.fillRect(-19, -62, 38 * Math.max(0, enemy.hp / enemy.maxHp), 4.5);
     }
 
     ctx.restore();
@@ -1429,6 +1786,53 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, proj: Projectile):
     ctx.fillStyle = '#78350F';
     ctx.fillRect(-11, -5, 3, 3);
     ctx.fillRect(9, -4, 3, 3);
+  } else if (proj.style === 'keycap') {
+    ctx.fillStyle = '#1E293B';
+    ctx.strokeStyle = '#EC4899';
+    ctx.shadowColor = '#EC4899';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    roundRect(ctx, -14, -11, 28, 22, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0F172A';
+    roundRect(ctx, -10, -8, 20, 14, 2);
+    ctx.fill();
+    ctx.fillStyle = '#FBCFE8';
+    ctx.font = '800 8px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(proj.label || 'ESC', 0, -1);
+  } else if (proj.style === 'paper_jam') {
+    ctx.shadowColor = '#D946EF';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#F8FAFC';
+    ctx.strokeStyle = '#D946EF';
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, -11, -8, 22, 16, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#EF4444';
+    ctx.fillRect(-7, -3, 14, 2.5);
+    ctx.fillStyle = '#D946EF';
+    ctx.fillRect(-7, 2, 10, 2);
+  } else if (proj.style === 'shockwave') {
+    const dir = proj.vx >= 0 ? 1 : -1;
+    ctx.scale(dir, 1);
+    ctx.shadowColor = '#22D3EE';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#F472B6';
+    ctx.beginPath();
+    ctx.moveTo(-12, 9);
+    ctx.quadraticCurveTo(6, -12, 14, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ECFEFF';
+    ctx.beginPath();
+    ctx.moveTo(-6, 9);
+    ctx.quadraticCurveTo(4, -5, 9, 9);
+    ctx.closePath();
+    ctx.fill();
   } else {
     ctx.fillStyle = '#F97316';
     ctx.shadowColor = '#EF4444';
@@ -1761,6 +2165,33 @@ export function drawPlatform(ctx: CanvasRenderingContext2D, plat: Platform, time
 
     ctx.fillStyle = '#F59E0B';
     ctx.fillRect(plat.x + 14, plat.y + 6, plat.w - 28, 3);
+  } else if (plat.kind === 'bounce') {
+    const bounceLift = (plat.bounceAnimTimer ?? 0) > 0 ? Math.sin((plat.bounceAnimTimer ?? 0) * 28) * 5 : 0;
+    // Steel baseplate
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(plat.x + 6, plat.y + plat.h - 6, plat.w - 12, 6);
+
+    // Coiled glowing spring ribs
+    ctx.strokeStyle = '#34D399';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let sx = plat.x + 18; sx <= plat.x + plat.w - 18; sx += 18) {
+      ctx.moveTo(sx, plat.y + plat.h - 6);
+      ctx.lineTo(sx + 6, plat.y + 8 - bounceLift);
+    }
+    ctx.stroke();
+
+    // Glowing emerald top launch pad
+    ctx.fillStyle = '#065F46';
+    ctx.strokeStyle = '#34D399';
+    ctx.lineWidth = 2;
+    roundRect(ctx, plat.x, plat.y - bounceLift, plat.w, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#A7F3D0';
+    ctx.font = '800 8px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('▲ SPRING ▲', plat.x + plat.w / 2, plat.y + 8 - bounceLift);
   } else if (plat.kind === 'oneway') {
     ctx.fillStyle = textures.steelPattern ?? '#1E293B';
     ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
@@ -2287,10 +2718,28 @@ export function drawZoneArchitecture(
       }
     }
 
-    // Subtle animated fiber pulse along Production Core & Vault floor conduit
-    if (z.id === 'prod_core' || z.id === 'basement') {
+    // Subtle animated fiber pulse along lower / core zone floor conduits
+    if (
+      z.id === 'prod_core' ||
+      z.id === 'basement' ||
+      z.id === 'cryo_trench' ||
+      z.id === 'print_foundry' ||
+      z.id === 'quantum_uplink' ||
+      z.id === 'cable_chasm'
+    ) {
       const pulseX = z.x + ((time * 180) % z.w);
-      ctx.fillStyle = z.id === 'prod_core' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(56, 189, 248, 0.35)';
+      ctx.fillStyle =
+        z.id === 'prod_core'
+          ? 'rgba(239, 68, 68, 0.4)'
+          : z.id === 'cryo_trench'
+            ? 'rgba(6, 182, 212, 0.42)'
+            : z.id === 'print_foundry'
+              ? 'rgba(217, 70, 239, 0.4)'
+              : z.id === 'quantum_uplink'
+                ? 'rgba(139, 92, 246, 0.42)'
+                : z.id === 'cable_chasm'
+                  ? 'rgba(245, 158, 11, 0.38)'
+                  : 'rgba(56, 189, 248, 0.35)';
       ctx.fillRect(pulseX, z.y + z.h - 70, 56, 3);
     }
 
@@ -2328,7 +2777,19 @@ export function drawOfficeBackdrop(
     grad.addColorStop(0, '#0D0614');
     grad.addColorStop(0.6, '#170B1E');
     grad.addColorStop(1, '#1D1027');
-  } else if (zoneId === 'basement') {
+  } else if (zoneId === 'cryo_trench') {
+    grad.addColorStop(0, '#03121E');
+    grad.addColorStop(0.6, '#072236');
+    grad.addColorStop(1, '#0A2C42');
+  } else if (zoneId === 'print_foundry') {
+    grad.addColorStop(0, '#14061E');
+    grad.addColorStop(0.6, '#230C33');
+    grad.addColorStop(1, '#2D103D');
+  } else if (zoneId === 'quantum_uplink') {
+    grad.addColorStop(0, '#0B0820');
+    grad.addColorStop(0.6, '#15103A');
+    grad.addColorStop(1, '#1D154B');
+  } else if (zoneId === 'basement' || zoneId === 'cable_chasm') {
     grad.addColorStop(0, '#050812');
     grad.addColorStop(0.65, '#091024');
     grad.addColorStop(1, '#0F1730');

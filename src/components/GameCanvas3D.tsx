@@ -11,6 +11,7 @@ import {
   drawHotfixMinion,
   drawLootDrop,
   drawMiniBoss,
+  drawMiniBossBeam,
   drawPet,
   drawPickup,
   drawPlayer,
@@ -77,8 +78,8 @@ function disposeSpriteSlot(slot: SpriteSlot): void {
   slot.texture.dispose();
 }
 
-const ENEMY_POOL_SIZE = 24;
-const PICKUP_POOL_SIZE = 20;
+const ENEMY_POOL_SIZE = 28;
+const PICKUP_POOL_SIZE = 24;
 const PROJ_POOL_SIZE = 48;
 const HOTFIX_POOL_SIZE = 4;
 const TEXT_PARTICLE_POOL_SIZE = 12;
@@ -257,6 +258,7 @@ const GameplayStage3D = memo(function GameplayStage3D({
   const playerMeshRef = useRef<THREE.Mesh | null>(null);
   const petMeshRef = useRef<THREE.Mesh | null>(null);
   const miniBossMeshRef = useRef<THREE.Mesh | null>(null);
+  const miniBossBeamMeshRef = useRef<THREE.Mesh | null>(null);
   const bossMeshRef = useRef<THREE.Mesh | null>(null);
   const bossShadowMeshRef = useRef<THREE.Mesh | null>(null);
   const enemyMeshRefs = useRef<(THREE.Mesh | null)[]>([]);
@@ -279,7 +281,8 @@ const GameplayStage3D = memo(function GameplayStage3D({
     const player = createSpriteSlot(420, 420);
     const pet = createSpriteSlot(160, 160);
     const boss = createSpriteSlot(320, 320);
-    const miniBoss = createSpriteSlot(220, 220);
+    const miniBoss = createSpriteSlot(260, 260);
+    const miniBossBeam = createSpriteSlot(700, 120);
     const enemies = Array.from({ length: ENEMY_POOL_SIZE }, (_, i) => {
       const slot = createSpriteSlot(200, 200);
       slot.lastDrawTime = -10 + i * 0.004;
@@ -297,7 +300,7 @@ const GameplayStage3D = memo(function GameplayStage3D({
     });
     const projectiles = Array.from({ length: PROJ_POOL_SIZE }, () => createSpriteSlot(160, 160));
     const textParticles = Array.from({ length: TEXT_PARTICLE_POOL_SIZE }, () => createSpriteSlot(240, 56));
-    return { player, pet, boss, miniBoss, enemies, hotfixes, pickups, projectiles, textParticles };
+    return { player, pet, boss, miniBoss, miniBossBeam, enemies, hotfixes, pickups, projectiles, textParticles };
   }, []);
 
   // Initialize imperative visibility & starting positions once (never via JSX props so re-renders cannot snap meshes)
@@ -311,6 +314,7 @@ const GameplayStage3D = memo(function GameplayStage3D({
     }
     if (petMeshRef.current) petMeshRef.current.visible = false;
     if (miniBossMeshRef.current) miniBossMeshRef.current.visible = false;
+    if (miniBossBeamMeshRef.current) miniBossBeamMeshRef.current.visible = false;
     if (bossMeshRef.current) bossMeshRef.current.visible = false;
     if (bossShadowMeshRef.current) bossShadowMeshRef.current.visible = false;
     for (const m of enemyMeshRefs.current) if (m) m.visible = false;
@@ -333,6 +337,7 @@ const GameplayStage3D = memo(function GameplayStage3D({
       disposeSpriteSlot(spritePool.pet);
       disposeSpriteSlot(spritePool.boss);
       disposeSpriteSlot(spritePool.miniBoss);
+      disposeSpriteSlot(spritePool.miniBossBeam);
       spritePool.enemies.forEach(disposeSpriteSlot);
       spritePool.hotfixes.forEach(disposeSpriteSlot);
       spritePool.pickups.forEach(disposeSpriteSlot);
@@ -485,9 +490,10 @@ const GameplayStage3D = memo(function GameplayStage3D({
       } else if (rs.miniBoss.awakened && !rs.miniBoss.defeated && rs.phase !== 'TITLE_MENU') {
         const mx = toWorldX(rs.miniBoss.x + rs.miniBoss.w / 2);
         const my = toWorldY(rs.miniBoss.y + rs.miniBoss.h / 2);
+        const isBeam = rs.miniBoss.action === 'BEAM_CHARGE' || rs.miniBoss.action === 'BINARY_BEAM';
         bossLightRef.current.position.set(mx, my, 1.4);
-        bossLightRef.current.color.set('#EC4899');
-        bossLightRef.current.intensity = 2.4;
+        bossLightRef.current.color.set(isBeam ? '#22D3EE' : '#EC4899');
+        bossLightRef.current.intensity = isBeam ? 3.6 : 2.4;
       } else {
         bossLightRef.current.intensity = 0;
       }
@@ -601,8 +607,9 @@ const GameplayStage3D = memo(function GameplayStage3D({
       if (m) m.visible = false;
     }
 
-    // 4. Mini-Boss Sprite Plane (Firewall Warden — cull off-screen + skip paused redraw)
+    // 4. Mini-Boss Sprite Plane (Living Laptop + Binary Code Kamehameha Beam)
     const mbMesh = miniBossMeshRef.current;
+    const mbBeamMesh = miniBossBeamMeshRef.current;
     if (mbMesh) {
       const mb = rs.miniBoss;
       const mwx = toWorldX(mb.x + mb.w / 2);
@@ -616,6 +623,7 @@ const GameplayStage3D = memo(function GameplayStage3D({
 
       if (!mbVisible) {
         mbMesh.visible = false;
+        if (mbBeamMesh) mbBeamMesh.visible = false;
       } else {
         mbMesh.visible = true;
         const slot = spritePool.miniBoss;
@@ -631,6 +639,29 @@ const GameplayStage3D = memo(function GameplayStage3D({
           slot.lastPausedDrawn = !isPlaying;
         }
         mbMesh.position.set(mwx, mwy, 0.06);
+
+        if (mbBeamMesh) {
+          if (mb.action === 'BINARY_BEAM') {
+            mbBeamMesh.visible = true;
+            const beamSlot = spritePool.miniBossBeam;
+            const dir = mb.beamDir ?? mb.facing;
+            const startX = dir === 1 ? mb.x + mb.w - 6 : mb.x + 6;
+            const beamCenterX = startX + dir * 320;
+            const beamCenterY = mb.y + mb.h * 0.44;
+            if (isPlaying || !beamSlot.lastPausedDrawn) {
+              beamSlot.ctx.clearRect(0, 0, beamSlot.w, beamSlot.h);
+              beamSlot.ctx.save();
+              beamSlot.ctx.translate(beamSlot.w / 2 - beamCenterX, beamSlot.h / 2 - beamCenterY);
+              drawMiniBossBeam(beamSlot.ctx, mb, t);
+              beamSlot.ctx.restore();
+              beamSlot.texture.needsUpdate = true;
+              beamSlot.lastPausedDrawn = !isPlaying;
+            }
+            mbBeamMesh.position.set(toWorldX(beamCenterX), toWorldY(beamCenterY), 0.13);
+          } else {
+            mbBeamMesh.visible = false;
+          }
+        }
       }
     }
 
@@ -944,13 +975,25 @@ const GameplayStage3D = memo(function GameplayStage3D({
         </mesh>
       ))}
 
-      {/* Mini-Boss Plane */}
+      {/* Mini-Boss Plane + Binary Code Beam Plane */}
       <mesh ref={miniBossMeshRef} renderOrder={3}>
         <planeGeometry args={[spritePool.miniBoss.w * WORLD_SCALE, spritePool.miniBoss.h * WORLD_SCALE]} />
         <meshBasicMaterial
           map={spritePool.miniBoss.texture}
           transparent
           alphaTest={0.08}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+          toneMapped={false}
+          fog={false}
+        />
+      </mesh>
+      <mesh ref={miniBossBeamMeshRef} renderOrder={6}>
+        <planeGeometry args={[spritePool.miniBossBeam.w * WORLD_SCALE, spritePool.miniBossBeam.h * WORLD_SCALE]} />
+        <meshBasicMaterial
+          map={spritePool.miniBossBeam.texture}
+          transparent
+          alphaTest={0.05}
           depthWrite={false}
           side={THREE.DoubleSide}
           toneMapped={false}

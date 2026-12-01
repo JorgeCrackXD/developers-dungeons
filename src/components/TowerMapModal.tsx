@@ -49,12 +49,12 @@ export function TowerMapModal({ hud, onClose, onWarp }: TowerMapModalProps) {
           </button>
         </div>
 
-        {/* Body: Proportional 6-Zone Tower Grid + Fast Travel Sidebar */}
+        {/* Body: Proportional 10-Zone Tower Grid + Fast Travel Sidebar */}
         <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 overflow-y-auto">
           <div className="lg:col-span-8 flex flex-col gap-3">
             <div
-              className="relative w-full aspect-[54/21] rounded-xl bg-[#050816] border border-slate-700 overflow-hidden"
-              aria-label="6-Zone Interconnected Tower Map"
+              className="relative w-full aspect-[15/7] rounded-xl bg-[#050816] border border-slate-700 overflow-hidden"
+              aria-label="10-Zone Interconnected Tower Map"
             >
               {/* Subtle architectural grid */}
               <div
@@ -96,8 +96,9 @@ export function TowerMapModal({ hud, onClose, onWarp }: TowerMapModalProps) {
 
               {/* Cracked Firewalls */}
               {[
-                { id: 'wall_lobby_prod', x: 3360, y: 1070 },
-                { id: 'wall_qa_east', x: 4950, y: 450 },
+                { id: 'wall_lobby_prod', x: 3360, y: 1075 },
+                { id: 'wall_vault_east', x: 2600, y: 1675 },
+                { id: 'wall_qa_east', x: 4950, y: 455 },
               ].map((wall) => {
                 const broken = hud.brokenWalls.includes(wall.id);
                 return (
@@ -157,7 +158,7 @@ export function TowerMapModal({ hud, onClose, onWarp }: TowerMapModalProps) {
               {/* Mini-Boss & Final Boss Markers */}
               {!hud.miniBossDefeated && (
                 <div
-                  title="Mini-Boss: Firewall Warden"
+                  title="Mini-Boss: Living Laptop"
                   className="absolute -translate-x-1/2 -translate-y-1/2 text-pink-400"
                   style={{ left: pctX(4550), top: pctY(460) }}
                 >

@@ -28,7 +28,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       jump: 5,
       power: 3,
     },
-    bio: 'Compact & razor-fast in a tailored suit. Rapid-fires ; darts and chains agile combos.',
+    bio: 'Navega entre código legacy como nadie más, su especialidad son los frontends regionales.',
   },
   efrain: {
     id: 'efrain',
@@ -55,7 +55,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       jump: 4,
       power: 4,
     },
-    bio: 'Balanced rhythm with fastest stamina recovery. Hurls { } bolts & wields clean combos.',
+    bio: 'Experto en Spring Boot, tira código más rápido que una AK-47.',
   },
   cantu: {
     id: 'cantu',
@@ -82,7 +82,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       jump: 3,
       power: 5,
     },
-    bio: 'A 2.00m powerhouse with extra HP, heavy coffee throws & crushing melee impact.',
+    bio: 'Aprendiz en todo, experto en nada, muy bueno en la configuración de clústeres.',
   },
   isaac: {
     id: 'isaac',
@@ -109,7 +109,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
       jump: 4,
       power: 4,
     },
-    bio: 'Compact 1.60m speedster who outruns traps and fires flat red 404 bolts.',
+    bio: 'El domador de pythones, no hay script que pueda contra él.',
   },
 };
 

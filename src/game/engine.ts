@@ -20,6 +20,7 @@ import {
   drawHotfixMinion,
   drawLootDrop,
   drawMiniBoss,
+  drawMiniBossBeam,
   drawOfficeBackdrop,
   drawOfficeProp,
   drawParticle,
@@ -219,16 +220,22 @@ export class PoloDungeonEngine {
       awakened: false,
       defeated: false,
       x: 4680,
-      y: 472,
-      w: 58,
-      h: 88,
+      y: 474,
+      w: 72,
+      h: 86,
       vx: 0,
       vy: 0,
       facing: -1,
-      hp: 24,
-      maxHp: 24,
+      hp: 32,
+      maxHp: 32,
+      action: 'IDLE',
       actionTimer: 1.0,
       burstIndex: 0,
+      keycapsLeft: 0,
+      keycapTimer: 0,
+      beamTimer: 0,
+      beamDuration: 1.15,
+      beamDir: -1,
       hitFlash: 0,
       grounded: true,
       animTime: 0,
@@ -457,10 +464,7 @@ export class PoloDungeonEngine {
 
     // Reset un-defeated boss locks cleanly if respawning out of arena
     if (!this.miniBoss.defeated) {
-      this.miniBoss.awakened = false;
-      this.miniBoss.hp = this.miniBoss.maxHp;
-      this.miniBoss.x = 4680;
-      this.miniBoss.y = 472;
+      this.miniBoss = this.createMiniBoss();
       const mg = this.world.platforms.find((pl) => pl.id === 'miniboss_gate');
       if (mg) mg.active = false;
     }
@@ -1036,6 +1040,12 @@ export class PoloDungeonEngine {
 
   private updateMovingPlatforms(dt: number): void {
     for (const plat of this.world.platforms) {
+      if (plat.kind === 'bounce') {
+        if (plat.bounceAnimTimer && plat.bounceAnimTimer > 0) {
+          plat.bounceAnimTimer = Math.max(0, plat.bounceAnimTimer - dt);
+        }
+        continue;
+      }
       if (plat.kind !== 'moving' || plat.originX === undefined || plat.originY === undefined) continue;
       const prevX = plat.x;
       const prevY = plat.y;
@@ -1345,7 +1355,7 @@ export class PoloDungeonEngine {
 
   private resolveHorizontalCollisions(p: PlayerState): void {
     for (const plat of this.world.platforms) {
-      if (plat.oneWay) continue;
+      if (plat.oneWay || plat.kind === 'bounce') continue;
       if ((plat.kind === 'gate' || plat.kind === 'miniboss_gate' || plat.kind === 'cracked_firewall') && !plat.active) {
         continue;
       }
@@ -1377,6 +1387,29 @@ export class PoloDungeonEngine {
   private resolveVerticalCollisions(p: PlayerState, prevBottom: number, wasGrounded: boolean): void {
     for (const plat of this.world.platforms) {
       if ((plat.kind === 'gate' || plat.kind === 'miniboss_gate' || plat.kind === 'cracked_firewall') && !plat.active) {
+        continue;
+      }
+
+      if (plat.kind === 'bounce') {
+        if (
+          p.vy >= 0 &&
+          prevBottom <= plat.y + plat.h + 4 &&
+          p.x + p.w > plat.x + 2 &&
+          p.x < plat.x + plat.w - 2 &&
+          p.y + p.h >= plat.y &&
+          p.y + p.h <= plat.y + plat.h + 16
+        ) {
+          p.y = plat.y - p.h;
+          p.vy = plat.bounceVelocity ?? -980;
+          p.grounded = false;
+          p.onPlatformId = null;
+          p.airJumpsLeft = p.doubleJumpUnlocked ? 1 : 0;
+          p.squashX = 0.78;
+          p.squashY = 1.28;
+          plat.bounceAnimTimer = 0.35;
+          soundEngine.playBouncePad();
+          this.spawnBurst(p.x + p.w / 2, plat.y, '#34D399', 10, 'SPRING!');
+        }
         continue;
       }
 
@@ -1507,6 +1540,78 @@ export class PoloDungeonEngine {
             e.vx = -Math.abs(e.vx);
             e.facing = -1;
           }
+        }
+      } else if (e.kind === 'glitch_printer') {
+        const facing: 1 | -1 = e.facing ?? (e.vx >= 0 ? 1 : -1);
+        const inAggro = distX < 560 && distY < 240;
+
+        if ((e.burstShotsLeft ?? 0) > 0) {
+          e.burstTimer = (e.burstTimer ?? 0) - dt;
+          if (e.burstTimer <= 0) {
+            const shotIdx = 2 - (e.burstShotsLeft ?? 1);
+            e.burstShotsLeft = (e.burstShotsLeft ?? 1) - 1;
+            e.burstTimer = 0.16;
+            this.projectiles.push({
+              id: this.nextProjId++,
+              fromPlayer: false,
+              style: 'paper_jam',
+              x: enemyCenterX + facing * 24 - 11,
+              y: e.y + 16,
+              w: 22,
+              h: 16,
+              vx: facing * (375 + shotIdx * 35),
+              vy: -95 - shotIdx * 55,
+              gravity: 160,
+              damage: 1,
+              life: 2.0,
+              rotation: 0,
+              active: true,
+            });
+            soundEngine.playPrinterJam();
+          }
+        }
+
+        if (inAggro) {
+          e.facing = playerCenterX < enemyCenterX ? -1 : 1;
+          e.vx = distX > 165 ? e.facing * 70 : 0;
+
+          if ((e.burstShotsLeft ?? 0) <= 0) {
+            e.shootTimer = (e.shootTimer ?? 1.6) - dt;
+            e.telegraphTimer = e.shootTimer <= 0.3 && e.shootTimer > 0 ? e.shootTimer : 0;
+            if (e.shootTimer <= 0) {
+              e.burstShotsLeft = 2;
+              e.burstTimer = 0;
+              e.shootTimer = 2.0 + Math.random() * 0.45;
+              e.telegraphTimer = 0;
+            }
+          }
+        } else {
+          e.telegraphTimer = 0;
+          if (Math.abs(e.vx) < 40) {
+            e.vx = (e.facing ?? 1) * 80;
+          }
+        }
+
+        e.x += e.vx * dt;
+        const maxLeft = Math.max(e.patrolMinX, e.patrolMaxX - e.w);
+        if (e.x <= e.patrolMinX) {
+          e.x = e.patrolMinX;
+          if (!inAggro) {
+            e.vx = Math.abs(e.vx) || 80;
+            e.facing = 1;
+          } else {
+            e.vx = 0;
+          }
+        } else if (e.x >= maxLeft) {
+          e.x = maxLeft;
+          if (!inAggro) {
+            e.vx = -(Math.abs(e.vx) || 80);
+            e.facing = -1;
+          } else {
+            e.vx = 0;
+          }
+        } else if (!inAggro && Math.abs(e.vx) > 5) {
+          e.facing = e.vx >= 0 ? 1 : -1;
         }
       } else if (e.kind === 'npc_ntt' || e.kind === 'npc_scm') {
         if ((e.meleeTimer ?? 0) > 0) e.meleeTimer = Math.max(0, (e.meleeTimer ?? 0) - dt);
@@ -1742,7 +1847,7 @@ export class PoloDungeonEngine {
     }
   }
 
-  // --- Mini-Boss: Firewall Warden (QA Containment Lab) ---
+  // --- Mini-Boss: Living Laptop (QA Containment Lab) ---
   private updateMiniBoss(dt: number): void {
     const mb = this.miniBoss;
     const p = this.player;
@@ -1758,7 +1863,7 @@ export class PoloDungeonEngine {
         if (gate) gate.active = true;
         soundEngine.playBossAlert();
         this.triggerShake(6, 0.3);
-        this.showBanner('MINI-BOSS · FIREWALL WARDEN DETECTED!', 2.8);
+        this.showBanner('MINI-BOSS · LIVING LAPTOP AWAKENED!', 2.8);
         this.emitHud(true);
       }
       return;
@@ -1766,45 +1871,163 @@ export class PoloDungeonEngine {
 
     const playerCenterX = p.x + p.w / 2;
     const mbCenterX = mb.x + mb.w / 2;
-    mb.facing = playerCenterX < mbCenterX ? -1 : 1;
+    const keycapLabels = ['ESC', 'CTRL', 'ALT', 'DEL'];
 
-    mb.actionTimer -= dt;
-    if (mb.actionTimer <= 0) {
-      mb.burstIndex += 1;
-      if (mb.burstIndex % 2 === 0) {
-        // Leap & dash across arena
-        mb.vy = -520;
-        mb.vx = mb.facing * 290;
-        mb.grounded = false;
-        mb.actionTimer = 1.65;
-        soundEngine.playJump(true);
-      } else {
-        // Triple firewall turret volley
+    switch (mb.action) {
+      case 'IDLE': {
+        mb.facing = playerCenterX < mbCenterX ? -1 : 1;
+        const dist = Math.abs(playerCenterX - mbCenterX);
+        mb.vx = dist > 110 ? mb.facing * 115 : 0;
+        mb.actionTimer -= dt;
+
+        if (mb.actionTimer <= 0) {
+          mb.burstIndex += 1;
+          const pattern = mb.burstIndex % 3;
+          if (pattern === 1) {
+            mb.action = 'KEYCAP_VOLLEY';
+            mb.keycapsLeft = 4;
+            mb.keycapTimer = 0.06;
+            mb.actionTimer = 0.85;
+            mb.vx = 0;
+          } else if (pattern === 2) {
+            mb.action = 'JUMP_SLAM_WINDUP';
+            mb.actionTimer = 0.36;
+            mb.vx = 0;
+          } else {
+            mb.action = 'BEAM_CHARGE';
+            mb.actionTimer = 0.85;
+            mb.beamDir = mb.facing;
+            mb.vx = 0;
+            soundEngine.playBeamCharge();
+            this.spawnBurst(mbCenterX, mb.y + mb.h * 0.4, '#22D3EE', 16, '01 KAMEHAMEHA!');
+            this.showBanner('LIVING LAPTOP · CHARGING BINARY KAMEHAMEHA!', 1.8);
+          }
+        }
+        break;
+      }
+
+      case 'KEYCAP_VOLLEY': {
+        mb.facing = playerCenterX < mbCenterX ? -1 : 1;
         mb.vx = 0;
-        mb.actionTimer = 1.5;
-        for (let i = -1; i <= 1; i++) {
+        mb.keycapTimer -= dt;
+        if (mb.keycapsLeft > 0 && mb.keycapTimer <= 0) {
+          const idx = 4 - mb.keycapsLeft;
+          mb.keycapsLeft -= 1;
+          mb.keycapTimer = 0.14;
           this.projectiles.push({
             id: this.nextProjId++,
             fromPlayer: false,
-            style: 'turret_bolt',
-            x: mbCenterX + mb.facing * 20 - 10,
-            y: mb.y + 34 + i * 16,
-            w: 20,
-            h: 8,
-            vx: mb.facing * 390,
-            vy: i * 55,
-            gravity: 0,
+            style: 'keycap',
+            label: keycapLabels[idx % keycapLabels.length],
+            x: mbCenterX + mb.facing * 24 - 13,
+            y: mb.y + 30,
+            w: 26,
+            h: 20,
+            vx: mb.facing * (330 + idx * 42),
+            vy: -220 - idx * 42,
+            gravity: 520,
             damage: 1,
-            life: 2.2,
+            life: 2.3,
             rotation: 0,
             active: true,
           });
+          soundEngine.playThrow('coffee');
         }
-        soundEngine.playEnemyShoot();
+        mb.actionTimer -= dt;
+        if (mb.keycapsLeft <= 0 && mb.actionTimer <= 0) {
+          mb.action = 'IDLE';
+          mb.actionTimer = 1.0;
+        }
+        break;
+      }
+
+      case 'JUMP_SLAM_WINDUP': {
+        mb.facing = playerCenterX < mbCenterX ? -1 : 1;
+        mb.vx = 0;
+        mb.actionTimer -= dt;
+        if (mb.actionTimer <= 0) {
+          mb.action = 'JUMP_SLAM_AIR';
+          mb.vy = -730;
+          mb.vx = mb.facing * 290;
+          mb.grounded = false;
+          soundEngine.playJump(true);
+        }
+        break;
+      }
+
+      case 'JUMP_SLAM_AIR': {
+        // Landing transition handled below after vertical integration
+        break;
+      }
+
+      case 'BEAM_CHARGE': {
+        mb.vx = 0;
+        mb.actionTimer -= dt;
+        if (Math.random() < 0.6) {
+          this.spawnBurst(
+            mbCenterX - mb.beamDir * 24 + (Math.random() - 0.5) * 28,
+            mb.y + mb.h * 0.5 + (Math.random() - 0.5) * 24,
+            '#22D3EE',
+            1
+          );
+        }
+        if (mb.actionTimer <= 0) {
+          mb.action = 'BINARY_BEAM';
+          mb.beamTimer = mb.beamDuration;
+          soundEngine.playBinaryBeam();
+          this.triggerShake(6, 0.45);
+        }
+        break;
+      }
+
+      case 'BINARY_BEAM': {
+        mb.vx = 0;
+        mb.beamTimer -= dt;
+        const beamLen = 640;
+        const beamX = mb.beamDir === 1 ? mb.x + mb.w - 6 : mb.x + 6 - beamLen;
+        const beamY = mb.y + mb.h * 0.44 - 18;
+        const beamW = beamLen;
+        const beamH = 36;
+
+        // Ambient scrolling binary spark particles along the Kamehameha stream
+        if (Math.random() < 0.65) {
+          const sx = beamX + Math.random() * beamW;
+          const sy = beamY + Math.random() * beamH;
+          this.particles.push({
+            x: sx,
+            y: sy,
+            vx: mb.beamDir * 220,
+            vy: (Math.random() - 0.5) * 90,
+            size: 11,
+            color: Math.random() < 0.5 ? '#22D3EE' : '#A7F3D0',
+            alpha: 0.9,
+            life: 0.22,
+            maxLife: 0.22,
+            gravity: 0,
+            text: Math.random() < 0.5 ? '0' : '1',
+          });
+        }
+
+        // Beam damages player & hotfixes
+        if (rectsOverlap(beamX, beamY, beamW, beamH, p.x + 4, p.y + 4, p.w - 8, p.h - 6)) {
+          this.damagePlayer(1, mb.beamDir * 320, false);
+        }
+        for (const hf of this.hotfixes) {
+          if (!hf.alive) continue;
+          if (rectsOverlap(beamX, beamY, beamW, beamH, hf.x, hf.y, hf.w, hf.h)) {
+            this.damageHotfix(hf, 1);
+          }
+        }
+
+        if (mb.beamTimer <= 0) {
+          mb.action = 'IDLE';
+          mb.actionTimer = 1.25;
+        }
+        break;
       }
     }
 
-    mb.vy = Math.min(880, mb.vy + GRAVITY * dt);
+    mb.vy = Math.min(920, mb.vy + GRAVITY * dt);
     mb.x += mb.vx * dt;
     mb.y += mb.vy * dt;
 
@@ -1815,10 +2038,38 @@ export class PoloDungeonEngine {
       mb.x = this.world.miniBossArenaMaxX - 20 - mb.w;
       mb.vx = -Math.abs(mb.vx) * 0.5;
     }
+
     if (mb.y + mb.h >= 560) {
       mb.y = 560 - mb.h;
       mb.vy = 0;
       mb.grounded = true;
+
+      if (mb.action === 'JUMP_SLAM_AIR') {
+        mb.action = 'IDLE';
+        mb.actionTimer = 1.1;
+        mb.vx = 0;
+        soundEngine.playBossSlam();
+        this.triggerShake(8, 0.24);
+        this.spawnBurst(mb.x + mb.w / 2, 550, '#F472B6', 18, 'SLAM!');
+        for (const swDir of [-1, 1] as const) {
+          this.projectiles.push({
+            id: this.nextProjId++,
+            fromPlayer: false,
+            style: 'shockwave',
+            x: mb.x + mb.w / 2 - 14,
+            y: 538,
+            w: 28,
+            h: 20,
+            vx: swDir * 365,
+            vy: 0,
+            gravity: 0,
+            damage: 1,
+            life: 1.7,
+            rotation: 0,
+            active: true,
+          });
+        }
+      }
     }
 
     const prevPlayerBottom = p.y + p.h - p.vy * dt;
@@ -1853,11 +2104,12 @@ export class PoloDungeonEngine {
     if (mb.hp <= 0) {
       mb.defeated = true;
       mb.active = false;
+      mb.action = 'IDLE';
       const gate = this.world.platforms.find((pl) => pl.id === 'miniboss_gate');
       if (gate) gate.active = false;
       soundEngine.playUnlockAbility();
       this.triggerShake(8, 0.35);
-      this.spawnBurst(mb.x + mb.w / 2, mb.y + mb.h / 2, '#EC4899', 28, 'WARDEN DEFEATED!');
+      this.spawnBurst(mb.x + mb.w / 2, mb.y + mb.h / 2, '#22D3EE', 30, 'LAPTOP DEFEATED!');
       this.world.pickups.push({
         id: 'relic_air_dash',
         x: Math.max(4150, Math.min(4750, mb.x + mb.w / 2)),
@@ -1866,7 +2118,7 @@ export class PoloDungeonEngine {
         collected: false,
         bobPhase: 0,
       });
-      this.showBanner('FIREWALL WARDEN DEFEATED · GRAB AIR_DASH.exe!', 3.2);
+      this.showBanner('LIVING LAPTOP DEFEATED · GRAB AIR_DASH.exe!', 3.2);
     }
     this.emitHud(true);
   }
@@ -2210,14 +2462,28 @@ export class PoloDungeonEngine {
       proj.x += proj.vx * dt;
       proj.y += proj.vy * dt;
 
-      if (proj.style !== 'holy_cross' && proj.style !== 'nova_wave' && proj.style !== 'boss_bullet' && proj.style !== 'error_404') {
-        const spinRate = proj.style === 'banana' ? 11 : proj.style === 'coffee' ? 8 : 5;
+      if (
+        proj.style !== 'holy_cross' &&
+        proj.style !== 'nova_wave' &&
+        proj.style !== 'boss_bullet' &&
+        proj.style !== 'error_404' &&
+        proj.style !== 'shockwave'
+      ) {
+        const spinRate =
+          proj.style === 'banana'
+            ? 11
+            : proj.style === 'keycap' || proj.style === 'paper_jam'
+              ? 9
+              : proj.style === 'coffee'
+                ? 8
+                : 5;
         proj.rotation += (proj.vx >= 0 ? 1 : -1) * spinRate * dt;
       }
 
       if (proj.style !== 'holy_cross' && proj.style !== 'nova_wave') {
         for (const plat of this.world.platforms) {
-          if (plat.oneWay) continue;
+          if (plat.oneWay || plat.kind === 'bounce') continue;
+          if (proj.style === 'shockwave' && plat.y >= 555) continue;
           if ((plat.kind === 'gate' || plat.kind === 'miniboss_gate' || plat.kind === 'cracked_firewall') && !plat.active) {
             continue;
           }
@@ -3127,6 +3393,7 @@ export class PoloDungeonEngine {
     }
 
     drawMiniBoss(ctx, this.miniBoss);
+    drawMiniBossBeam(ctx, this.miniBoss, this.simTime);
     drawBoss(ctx, this.boss);
 
     if (this.phase !== 'TITLE_MENU') {

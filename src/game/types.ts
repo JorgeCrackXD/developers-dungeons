@@ -59,6 +59,7 @@ export type PlatformKind =
   | 'cubicle'
   | 'oneway'
   | 'moving'
+  | 'bounce'
   | 'gate'
   | 'miniboss_gate'
   | 'cracked_firewall';
@@ -79,6 +80,8 @@ export interface Platform {
   originY?: number;
   vx?: number;
   vy?: number;
+  bounceVelocity?: number;
+  bounceAnimTimer?: number;
   active?: boolean;
 }
 
@@ -93,7 +96,7 @@ export interface Hazard {
   kind: HazardKind;
 }
 
-export type EnemyKind = 'npc_ntt' | 'npc_scm' | 'syntax_bug';
+export type EnemyKind = 'npc_ntt' | 'npc_scm' | 'syntax_bug' | 'glitch_printer';
 export type NpcWeaponKind = 'sword' | 'keyboard';
 
 export interface Enemy {
@@ -187,7 +190,16 @@ export interface OfficeProp {
 export interface Projectile {
   id: number;
   fromPlayer: boolean;
-  style: ProjectileStyle | 'merge_orb' | 'turret_bolt' | 'npc_ntt_shot' | 'npc_scm_shot' | 'boss_bullet';
+  style:
+    | ProjectileStyle
+    | 'merge_orb'
+    | 'turret_bolt'
+    | 'npc_ntt_shot'
+    | 'npc_scm_shot'
+    | 'boss_bullet'
+    | 'keycap'
+    | 'paper_jam'
+    | 'shockwave';
   x: number;
   y: number;
   w: number;
@@ -200,6 +212,7 @@ export interface Projectile {
   rotation: number;
   scale?: number;
   piercing?: boolean;
+  label?: string;
   active: boolean;
 }
 
@@ -259,6 +272,14 @@ export interface BossState {
   muzzleFlashTimer: number;
 }
 
+export type MiniBossActionState =
+  | 'IDLE'
+  | 'KEYCAP_VOLLEY'
+  | 'JUMP_SLAM_WINDUP'
+  | 'JUMP_SLAM_AIR'
+  | 'BEAM_CHARGE'
+  | 'BINARY_BEAM';
+
 export interface MiniBossState {
   active: boolean;
   awakened: boolean;
@@ -272,8 +293,14 @@ export interface MiniBossState {
   facing: 1 | -1;
   hp: number;
   maxHp: number;
+  action: MiniBossActionState;
   actionTimer: number;
   burstIndex: number;
+  keycapsLeft: number;
+  keycapTimer: number;
+  beamTimer: number;
+  beamDuration: number;
+  beamDir: 1 | -1;
   hitFlash: number;
   grounded: boolean;
   animTime: number;

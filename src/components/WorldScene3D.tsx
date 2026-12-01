@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { memo, MutableRefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { PoloDungeonEngine } from '../game/engine';
-import { ThreeWorldTextures, toWorldX, toWorldY, WORLD_SCALE } from '../game/threeAssets';
+import { ThreeWorldTextures, toWorldX, toWorldY, WORLD_SCALE, ZONE_ATMOSPHERES } from '../game/threeAssets';
 import { Hazard, MetroidWorldData, OfficeProp, Platform, SaveTerminal } from '../game/types';
 
 interface WorldScene3DProps {
@@ -230,7 +230,7 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
     for (let x = -4; x <= 104; x += 6.5) {
       const idx = Math.round(x / 6.5);
       const z = idx % 2 === 0 ? -5.4 : -9.8;
-      const h = idx % 3 === 0 ? 38 : 34;
+      const h = idx % 3 === 0 ? 58 : 54;
       const accent =
         x > 60
           ? '#EF4444'
@@ -239,7 +239,7 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
             : idx % 2 === 0
               ? '#10B981'
               : '#38BDF8';
-      list.push({ x, y: -17.5, z, h, w: idx % 2 === 0 ? 1.5 : 2.1, accent });
+      list.push({ x, y: -22, z, h, w: idx % 2 === 0 ? 1.5 : 2.1, accent });
     }
     return list;
   }, []);
@@ -251,6 +251,7 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
       items.push({ x, y: toWorldY(15), w: 0.6, h: 1.0 });
       items.push({ x: x + 4.5, y: toWorldY(585), w: 0.55, h: 1.1 });
       items.push({ x: x + 2.2, y: toWorldY(1205), w: 0.65, h: 1.2 });
+      items.push({ x: x + 5.8, y: toWorldY(1825), w: 0.65, h: 1.2 });
     }
     return items;
   }, []);
@@ -325,6 +326,16 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
           h: 0.05,
           d: 0.025,
           color: '#10B981',
+        });
+      } else if (plat.kind === 'bounce') {
+        trims.push({
+          x: cx,
+          y: cy + h / 2 - 0.02,
+          z: 2.2 / 2 + 0.02,
+          w,
+          h: 0.07,
+          d: 0.03,
+          color: '#34D399',
         });
       }
     }
@@ -494,6 +505,10 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
 
       if (plat.kind === 'moving') {
         grp.position.set(toWorldX(plat.x + plat.w / 2), toWorldY(plat.y + plat.h / 2), 0);
+      } else if (plat.kind === 'bounce') {
+        const bounceTimer = plat.bounceAnimTimer ?? 0;
+        const springStretch = bounceTimer > 0 ? 1 + Math.sin(bounceTimer * 26) * 0.45 : 1;
+        grp.scale.set(1, springStretch, 1);
       }
 
       const pcx = toWorldX(plat.x + plat.w / 2);
@@ -609,18 +624,7 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
     }
 
     if (moteMatRef.current) {
-      const zoneColor =
-        rs.currentZoneId === 'prod_core'
-          ? '#FB7185'
-          : rs.currentZoneId === 'qa_lab'
-            ? '#F472B6'
-            : rs.currentZoneId === 'rooftop'
-              ? '#FBBF24'
-              : rs.currentZoneId === 'basement'
-                ? '#A5B4FC'
-                : rs.currentZoneId === 'west_wing'
-                  ? '#7DD3FC'
-                  : '#34D399';
+      const zoneColor = ZONE_ATMOSPHERES[rs.currentZoneId]?.particleColor ?? '#34D399';
       _tempColor.set(zoneColor);
       moteMatRef.current.color.lerp(_tempColor, Math.min(1, dt * 3));
     }
@@ -632,8 +636,8 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
   return (
     <group>
       {/* 1. Deep Night Skyline Parallax Layer (z = -19, cheap MeshBasicMaterial) */}
-      <mesh position={[48, -11, -19]}>
-        <planeGeometry args={[140, 44]} />
+      <mesh position={[48, -20, -19]}>
+        <planeGeometry args={[140, 68]} />
         <meshBasicMaterial map={textures.skyline} color="#94A3B8" fog />
       </mesh>
 
@@ -730,11 +734,28 @@ export const WorldScene3D = memo(function WorldScene3D({ engineRef, world, textu
             <mesh position={[cx, toWorldY(zone.y + zone.h - 32), -1.52]} material={mats.wainscot}>
               <boxGeometry args={[zw, 64 * WORLD_SCALE, 0.18]} />
             </mesh>
-            {(zone.id === 'prod_core' || zone.id === 'basement') && (
+            {(zone.id === 'prod_core' ||
+              zone.id === 'basement' ||
+              zone.id === 'cryo_trench' ||
+              zone.id === 'print_foundry' ||
+              zone.id === 'quantum_uplink' ||
+              zone.id === 'cable_chasm') && (
               <mesh position={[cx, toWorldY(zone.y + zone.h - 68), -1.4]}>
                 <boxGeometry args={[zw, 0.08, 0.08]} />
                 <meshBasicMaterial
-                  color={zone.id === 'prod_core' ? '#FF5555' : '#55CCFF'}
+                  color={
+                    zone.id === 'prod_core'
+                      ? '#FF5555'
+                      : zone.id === 'cryo_trench'
+                        ? '#22D3EE'
+                        : zone.id === 'print_foundry'
+                          ? '#E879F9'
+                          : zone.id === 'quantum_uplink'
+                            ? '#A78BFA'
+                            : zone.id === 'cable_chasm'
+                              ? '#FBBF24'
+                              : '#55CCFF'
+                  }
                   toneMapped={false}
                 />
               </mesh>
@@ -998,6 +1019,24 @@ function PlatformBlock3D({
         <mesh material={mats.oneWay} castShadow={!isSoftwareGl} receiveShadow={!isSoftwareGl}>
           <boxGeometry args={[w, h, depth]} />
         </mesh>
+      )}
+
+      {plat.kind === 'bounce' && (
+        <>
+          <mesh position={[0, -h * 0.25, 0]} material={mats.steelDark}>
+            <boxGeometry args={[w * 0.9, h * 0.45, depth * 0.9]} />
+          </mesh>
+          <mesh position={[-w * 0.28, 0, 0]} material={mats.steelMid}>
+            <boxGeometry args={[0.14, h * 0.7, depth * 0.5]} />
+          </mesh>
+          <mesh position={[w * 0.28, 0, 0]} material={mats.steelMid}>
+            <boxGeometry args={[0.14, h * 0.7, depth * 0.5]} />
+          </mesh>
+          <mesh position={[0, h * 0.25, 0]} castShadow={!isSoftwareGl} receiveShadow={!isSoftwareGl}>
+            <boxGeometry args={[w, h * 0.48, depth + 0.15]} />
+            <meshBasicMaterial color="#10B981" toneMapped={false} />
+          </mesh>
+        </>
       )}
 
       {plat.kind === 'moving' && (

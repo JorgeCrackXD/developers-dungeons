@@ -54,7 +54,7 @@ export function TitleScreen({
       {/* Top quiet utility bar */}
       <div className="flex items-center justify-between max-w-6xl w-full mx-auto gap-3 flex-wrap">
         <div className="text-xs font-medium text-slate-400 tracking-wide">
-          6-Zone Metroidvania · Weapons, Visible Armors & 5 Combo Spells
+          10-Zone Metroidvania · Weapons, Visible Armors & 5 Combo Spells
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -110,7 +110,7 @@ export function TitleScreen({
             </text>
           </svg>
           <p className="text-sm text-slate-300 max-w-xl">
-            Explore 6 interconnected tower zones, unlock Double Jump & Air Dash, gear up from chests, and defeat the Angry Yellow Ball.
+            Explore 10 interconnected tower zones, unlock Double Jump & Air Dash, gear up from chests, and defeat the Angry Yellow Ball.
           </p>
         </div>
 

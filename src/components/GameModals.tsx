@@ -82,7 +82,7 @@ export function GameModals({
             <div className="mt-4 flex items-center justify-center gap-4 text-xs font-mono-tabular text-slate-400">
               <span>Time: {mins}:{secs}</span>
               <span aria-hidden="true">·</span>
-              <span>Zones: {hud.visitedZones.length}/6</span>
+              <span>Zones: {hud.visitedZones.length}/10</span>
             </div>
             <div className="mt-6 flex flex-col gap-2.5">
               <button
@@ -127,7 +127,7 @@ export function GameModals({
             </div>
             <h2 className="font-display text-2xl font-bold text-emerald-400">Production Saved!</h2>
             <p className="text-sm text-slate-300 mt-1.5">
-              {char.name} conquered the 6-zone Polo Tower, defeated the Angry Yellow Ball, and rolled back the deploy.
+              {char.name} conquered the 10-zone Polo Tower, defeated the Angry Yellow Ball, and rolled back the deploy.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-950/70 border border-slate-800 p-3 text-xs font-mono-tabular">
               <div>
@@ -137,7 +137,7 @@ export function GameModals({
               <div>
                 <div className="text-slate-400">Zones · Spells</div>
                 <div className="text-base font-bold text-emerald-400 mt-0.5">
-                  {hud.visitedZones.length}/6 · {hud.memorizedSpells.length}/5
+                  {hud.visitedZones.length}/10 · {hud.memorizedSpells.length}/5
                 </div>
               </div>
             </div>

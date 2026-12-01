@@ -239,6 +239,27 @@ class SoundEngine {
       this.tone(720, 1240, 0.14, 'triangle', 0.07, 0.06);
     }
   }
+
+  public playBouncePad(): void {
+    this.tone(240, 760, 0.14, 'sine', 0.14, 0);
+    this.tone(420, 1120, 0.12, 'triangle', 0.11, 0.04);
+  }
+
+  public playBeamCharge(): void {
+    this.tone(180, 620, 0.45, 'sawtooth', 0.11, 0);
+    this.tone(260, 880, 0.45, 'sine', 0.1, 0.08);
+  }
+
+  public playBinaryBeam(): void {
+    this.tone(140, 95, 0.55, 'sawtooth', 0.17, 0);
+    this.tone(520, 340, 0.45, 'square', 0.1, 0.02);
+    this.tone(860, 480, 0.4, 'sine', 0.08, 0.06);
+  }
+
+  public playPrinterJam(): void {
+    this.tone(420, 190, 0.08, 'square', 0.08, 0);
+    this.tone(680, 310, 0.06, 'sawtooth', 0.06, 0.03);
+  }
 }
 
 export const soundEngine = new SoundEngine();
